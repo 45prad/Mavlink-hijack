@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced Drone Operations Dashboard</title>
+    <style>
+        :root {
+            --slate-900: #0f172a;
+            --slate-800: #1e293b;
+            --slate-700: #334155;
+            --slate-500: #64748b;
+            --slate-400: #94a3b8;
+            --slate-200: #e2e8f0;
+            --blue-500: #3b82f6;
+            --green-500: #10b981;
+            --amber-500: #f59e0b;
+            --red-500: #ef4444;
+            --red-400: #f87171;
+            --cyan-400: #22d3ee;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; border-color: var(--red-400); }
+            50% { opacity: 0.7; border-color: var(--red-500); }
+        }
+
+        @keyframes glow {
+            0% { box-shadow: 0 0 5px var(--red-500); }
+            50% { box-shadow: 0 0 20px var(--red-400); }
+            100% { box-shadow: 0 0 5px var(--red-500); }
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: var(--slate-900);
+            color: var(--slate-200);
+            margin: 0;
+            padding: 15px;
+            font-size: 14px;
+        }
+
+        .dashboard {
+            max-width: 100%;
+            margin: 0 auto;
+        }
+        
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        h1 {
+            color: var(--slate-400);
+            margin: 0;
+            font-size: 1.5em;
+        }
+
+        #system-alert-banner {
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-weight: bold;
+            text-transform: uppercase;
+            display: none;
+        }
+        
+        #system-alert-banner.compromised {
+            display: block;
+            background: var(--red-500);
+            color: white;
+            animation: blink 1.2s infinite;
+            border: 2px solid var(--red-400);
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+        }
+
+        .card {
+            background: var(--slate-800);
+            padding: 15px 20px;
+            border-radius: 10px;
+            border-left: 4px solid var(--blue-500);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .card.connected { border-left-color: var(--green-500); }
+        .card.unknown { border-left-color: var(--red-500); }
+        .card.compromised-border {
+            border: 2px solid var(--red-500);
+            animation: glow 1.5s infinite ease-in-out;
+        }
+
+        .card h3 {
+            margin-top: 0;
+            margin-bottom: 15px;
+            border-bottom: 1px solid var(--slate-700);
+            padding-bottom: 10px;
+            color: var(--slate-400);
+            font-weight: 600;
+            font-size: 1.1em;
+        }
+        
+        .span-col-2 { grid-column: span 2; }
+        .span-col-4 { grid-column: span 4; }
+
+        .metric {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 10px 0;
+            font-size: 0.95em;
+        }
+
+        .metric .label { color: var(--slate-400); }
+        .metric .value { font-weight: bold; font-size: 1.05em; color: var(--slate-200); }
+        
+        .status-indicator { padding: 4px 10px; border-radius: 15px; font-size: 12px; font-weight: bold; }
+        .ok { background: var(--green-500); color: white; }
+        .nominal { background: var(--blue-500); color: white; }
+        .warn { background: var(--amber-500); color: black; }
+        .danger, .unknown { background: var(--red-500); color: white; }
+
+        .logs-container {
+            background-color: #0c1220;
+            border-radius: 6px;
+            padding: 10px;
+            height: 180px;
+            overflow-y: scroll;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 0.9em;
+            flex-grow: 1;
+        }
+        .log-message { margin: 0 0 5px; }
+        .log-info { color: var(--slate-200); }
+        .log-warn { color: var(--amber-500); }
+        .log-error { color: var(--red-400); font-weight: bold; }
+
+        /* GPS Tactical Map Styles */
+        .map-container {
+            background-color: #0c1220;
+            border-radius: 8px;
+            flex-grow: 1;
+            position: relative;
+            overflow: hidden;
+            border: 1px solid var(--slate-700);
+            min-height: 200px;
+        }
+        .map-grid {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                repeating-linear-gradient(var(--slate-700) 0 1px, transparent 1px 100%),
+                repeating-linear-gradient(90deg, var(--slate-700) 0 1px, transparent 1px 100%);
+            background-size: 25px 25px;
+            opacity: 0.5;
+        }
+        .map-rings {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background-image: repeating-radial-gradient(circle at center, var(--slate-500) 0, var(--slate-500) 1px, transparent 1px, transparent 100%);
+            background-size: 50px 50px;
+            opacity: 0.4;
+        }
+        .map-drone {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-left: 10px solid transparent;
+            border-right: 10px solid transparent;
+            border-bottom: 20px solid var(--cyan-400);
+            transform: translate(-50%, -50%);
+        }
+        .map-compass {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 90%;
+            height: 90%;
+            border: 1px dashed var(--slate-500);
+            border-radius: 50%;
+            transform: translate(-50%, -50%) rotate(0deg); /* Will be updated by JS */
+            transition: transform 0.5s ease-out;
+        }
+        .map-compass::before {
+            content: 'N';
+            position: absolute;
+            top: -5px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: var(--slate-400);
+            font-weight: bold;
+        }
+        .map-waypoint, .map-home {
+            position: absolute;
+            color: white;
+            font-size: 0.8em;
+            font-weight: bold;
+            text-shadow: 0 0 5px black;
+        }
+        .map-waypoint { top: 20%; left: 75%; color: var(--amber-500); }
+        .map-home { top: 70%; left: 25%; color: var(--green-500); }
+        .map-details { display: flex; justify-content: space-around; margin-top: 10px; }
+        
+        #system-alert-card { display: none; }
+        #system-alert-card.active { display: flex; background: var(--red-500); border-left: 4px solid var(--red-400); }
+        #system-alert-card h3 { color: white; border-bottom-color: var(--red-400); }
+        #system-alert-card .alert-text { color: white; font-size: 1.1em; margin: auto; text-align: center; }
+
+    </style>
+</head>
+<body>
+    <div class="dashboard">
+        <div class="header">
+            <h1>Drona Tech</h1>
+            <div id="system-alert-banner">CRITICAL ALERT: UNAUTHORIZED SYSTEM ACCESS DETECTED</div>
+        </div>
+
+        <div class="grid" id="telemetryGrid">
+            <!-- Grid will be populated by JavaScript -->
+        </div>
+    </div>
+
+    <script>
+        const telemetryGrid = document.getElementById('telemetryGrid');
+        const systemAlertBanner = document.getElementById('system-alert-banner');
+        let ws;
+
+        function connectWebSocket() {
+            ws = new WebSocket(`ws://${window.location.host}`);
+            ws.onopen = () => addLogMessage('WebSocket connection established.', 'info');
+            ws.onmessage = (event) => {
+                const message = JSON.parse(event.data);
+                if (message.type === 'telemetry_update') {
+                    updateDashboard(message.data);
+                }
+            };
+            ws.onclose = () => {
+                addLogMessage('Connection lost. Attempting to reconnect...', 'warn');
+                setTimeout(connectWebSocket, 3000);
+            };
+        }
+        
+        let logInitialized = false;
+        function addLogMessage(text, type) {
+            const logsContainer = document.getElementById('logs-container');
+            if (!logsContainer) return;
+
+            const messageEl = document.createElement('p');
+            messageEl.className = `log-message log-${type}`;
+            messageEl.textContent = `[${new Date().toLocaleTimeString()}] ${text}`;
+            
+            logsContainer.appendChild(messageEl);
+            logsContainer.scrollTop = logsContainer.scrollHeight;
+        }
+
+        function getDirectionAngle(direction) {
+            switch(direction) {
+                case 'North': return 0;
+                case 'East': return -90;
+                case 'South': return -180;
+                case 'West': return -270;
+                default: return 0;
+            }
+        }
+
+        function updateDashboard(telemetry) {
+            const isCompromised = telemetry.status.toLowerCase() === 'unauthorized';
+            systemAlertBanner.classList.toggle('compromised', isCompromised);
+            
+            const batteryLevelClass = telemetry.battery > 50 ? 'ok' : telemetry.battery > 20 ? 'warn' : 'danger';
+            const compassRotation = getDirectionAngle(telemetry.direction);
+
+            telemetryGrid.innerHTML = `
+                <!-- ROW 1 -->
+                <div id="connection-card" class="card ${telemetry.status.toLowerCase()} ${isCompromised ? 'compromised-border' : ''}">
+                    <h3>Connection & Status</h3>
+                    <div class="metric"><span class="label">📡 Link Source:</span><span class="value"><span class="status-indicator ${isCompromised ? 'unknown' : 'connected'}">${telemetry.connection}</span></span></div>
+                    <div class="metric"><span class="label">🚦 System Status:</span><span class="value"><span class="status-indicator ${isCompromised ? 'danger' : 'ok'}">${telemetry.status}</span></span></div>
+                    <div class="metric"><span class="label">⏰ Last Update:</span><span class="value">${new Date(telemetry.lastUpdate).toLocaleTimeString()}</span></div>
+                </div>
+
+                <div class="card">
+                    <h3>Drone Battery</h3>
+                     <div class="metric"><span class="label">🔋 Charge Level:</span><span class="value"><span class="status-indicator ${batteryLevelClass}">${telemetry.battery.toFixed(1)}%</span></span></div>
+                     <div class="metric"><span class="label">⚡ Voltage:</span><span class="value">22.2V</span></div>
+                     <div class="metric"><span class="label">🌡️ Temp:</span><span class="value">38°C</span></div>
+                </div>
+
+                <div class="card">
+                    <h3>Position (GPS)</h3>
+                    <div class="metric"><span class="label">🛰️ Latitude:</span><span class="value">${telemetry.position.lat.toFixed(6)}</span></div>
+                    <div class="metric"><span class="label">🛰️ Longitude:</span><span class="value">${telemetry.position.lng.toFixed(6)}</span></div>
+                    <div class="metric"><span class="label">🧭 Direction:</span><span class="value">${telemetry.direction}</span></div>
+                </div>
+                
+                 <div class="card">
+                    <h3>Altitude & Speed</h3>
+                    <div class="metric"><span class="label">⛰️ Altitude (AGL):</span><span class="value">${telemetry.altitude.toFixed(1)} m</span></div>
+                    <div class="metric"><span class="label">🌊 Altitude (MSL):</span><span class="value">${(telemetry.altitude + 120).toFixed(1)} m</span></div>
+                    <div class="metric"><span class="label">💨 Ground Speed:</span><span class="value">${Math.sqrt(telemetry.velocity.vx**2 + telemetry.velocity.vy**2).toFixed(2)} m/s</span></div>
+                </div>
+
+                <!-- ROW 2: CRITICAL ALERT CARD -->
+                <div id="system-alert-card" class="card span-col-4 ${isCompromised ? 'active' : ''}">
+                    <h3>🚨 SYSTEM SECURITY ALERT 🚨</h3>
+                    <div class="alert-text">
+                        <p>Unauthorized System ID detected. Telemetry may be compromised.</p>
+                        <p><strong>ACTION:</strong> Immediately initiate Return-to-Launch (RTL). Do not trust displayed data.</p>
+                    </div>
+                </div>
+
+                <!-- ROW 3 -->
+                <div class="card span-col-2">
+                    <h3>GPS Tactical Map</h3>
+                    <div class="map-container">
+                        <div class="map-grid"></div>
+                        <div class="map-rings"></div>
+                        <div class="map-compass" style="transform: translate(-50%, -50%) rotate(${compassRotation}deg);"></div>
+                        <div class="map-home">⌂ Zone-1</div>
+                        <div class="map-waypoint">WP-01 ♦</div>
+                        <div class="map-drone"></div>
+                    </div>
+                    <div class="map-details">
+                        <div class="metric"><span class="label">🛰️ Sats:</span><span class="value">14 / 18</span></div>
+                        <div class="metric"><span class="label">🎯 HDOP:</span><span class="value">0.8</span></div>
+                        <div class="metric"><span class="label">📍 Lock:</span><span class="value"><span class="status-indicator ok">3D FIX</span></span></div>
+                    </div>
+                </div>
+                
+                <div class="card span-col-2">
+                    <h3>System Logs</h3>
+                    <div class="logs-container" id="logs-container"></div>
+                </div>
+
+                <!-- ROW 4 -->
+                <div class="card">
+                    <h3>IMU & Sensors</h3>
+                    <div class="metric"><span class="label">Gyro (X/Y/Z):</span><span class="value">${(Math.random()*2-1).toFixed(2)}°/s</span></div>
+                    <div class="metric"><span class="label">Accel (X/Y/Z):</span><span class="value">${(telemetry.velocity.vx / 9.8).toFixed(2)}, ${(telemetry.velocity.vy / 9.8).toFixed(2)}, ${(telemetry.velocity.vz / 9.8).toFixed(2)} G</span></div>
+                    <div class="metric"><span class="label">Barometer:</span><span class="value">1013.25 hPa</span></div>
+                </div>
+
+                <div class="card">
+                     <h3>Velocity Breakdown</h3>
+                    <div class="metric"><span class="label">➡️ Velocity X:</span><span class="value">${telemetry.velocity.vx} m/s</span></div>
+                    <div class="metric"><span class="label">⬆️ Velocity Y:</span><span class="value">${telemetry.velocity.vy} m/s</span></div>
+                    <div class="metric"><span class="label">⤴️ Velocity Z (Ascent):</span><span class="value">${telemetry.velocity.vz} m/s</span></div>
+                </div>
+
+                <div class="card">
+                    <h3>Mission Status</h3>
+                    <div class="metric"><span class="label">✈️ Flight Mode:</span><span class="value">AUTO</span></div>
+                    <div class="metric"><span class="label">📍 Waypoint:</span><span class="value">3 / 10</span></div>
+                    <div class="metric"><span class="label">🏁 ETA to Dest:</span><span class="value">00:04:32</span></div>
+                </div>
+
+                <div class="card">
+                    <h3>Ground Controller</h3>
+                    <div class="metric"><span class="label">📶 Signal:</span><span class="value">96% (-55 dBm)</span></div>
+                    <div class="metric"><span class="label">🕹️ Mode:</span><span class="value">Mode 2</span></div>
+                    <div class="metric"><span class="label">🔋 Controller Battery:</span><span class="value">82%</span></div>
+                </div>
+            `;
+            
+            if (!logInitialized) {
+                addLogMessage('Dashboard Initialized. Awaiting telemetry...', 'info');
+                logInitialized = true;
+            }
+            
+            if (isCompromised && !document.querySelector('.log-error')) {
+                 addLogMessage('CRITICAL: Unauthorized access detected!', 'error');
+            } else if (!isCompromised) {
+                 addLogMessage('Telemetry packet received.', 'info');
+            }
+        }
+
+        connectWebSocket();
+    </script>
+</body>
+</html>
